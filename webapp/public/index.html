@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LLM Tokenization Visualization | Edward Xiong Research</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+
+        .header {
+            text-align: center;
+            padding: 40px 20px;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, #a29bfe, #fd79a8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: #aaa;
+            font-size: 1.1rem;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .input-section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .input-section label {
+            display: block;
+            color: #a29bfe;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .input-section textarea {
+            width: 100%;
+            height: 120px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 15px;
+            color: #fff;
+            font-size: 1rem;
+            font-family: 'Courier New', monospace;
+            resize: vertical;
+        }
+
+        .input-section textarea:focus {
+            outline: none;
+            border-color: #a29bfe;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #a29bfe, #fd79a8);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(162, 155, 254, 0.4);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .preset-text {
+            padding: 8px 15px;
+            font-size: 0.85rem;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .result-panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .result-panel h3 {
+            color: #a29bfe;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .token-count {
+            background: rgba(162, 155, 254, 0.2);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            color: #fd79a8;
+        }
+
+        .tokens-display {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-height: 60px;
+        }
+
+        .token {
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .token:hover {
+            transform: scale(1.05);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .token-id {
+            font-size: 0.7rem;
+            opacity: 0.6;
+            display: block;
+            margin-top: 2px;
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #fd79a8;
+        }
+
+        .stat-label {
+            color: #888;
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .comparison-table th,
+        .comparison-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .comparison-table th {
+            color: #a29bfe;
+            font-weight: 600;
+        }
+
+        .comparison-table td {
+            color: #ccc;
+        }
+
+        .theory-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .theory-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .theory-card h3 {
+            color: #a29bfe;
+            margin-bottom: 15px;
+        }
+
+        .theory-card p {
+            color: #ccc;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        .algorithm-steps {
+            list-style: none;
+            counter-reset: step;
+        }
+
+        .algorithm-steps li {
+            counter-increment: step;
+            padding: 12px 0 12px 45px;
+            position: relative;
+            color: #ccc;
+            border-left: 2px solid #a29bfe;
+            margin-left: 15px;
+        }
+
+        .algorithm-steps li::before {
+            content: counter(step);
+            position: absolute;
+            left: -16px;
+            width: 28px;
+            height: 28px;
+            background: #a29bfe;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #000;
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+
+        .vocab-sample {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            margin-top: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .vocab-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 30px;
+            color: #666;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            margin-top: 40px;
+        }
+
+        .footer a {
+            color: #a29bfe;
+            text-decoration: none;
+        }
+
+        @media (max-width: 768px) {
+            .results-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>LLM Tokenization Visualization</h1>
+        <p>Understanding How Large Language Models Process Text</p>
+    </header>
+
+    <div class="container">
+        <div class="input-section">
+            <label>Enter text to tokenize:</label>
+            <textarea id="inputText" placeholder="Type or paste text here to see how it gets tokenized...">Hello, world! This is a test of the tokenization system.</textarea>
+            <div class="controls">
+                <button class="btn btn-primary" onclick="tokenize()">Tokenize</button>
+                <button class="btn btn-secondary preset-text" onclick="setPreset('code')">Code Sample</button>
+                <button class="btn btn-secondary preset-text" onclick="setPreset('multilang')">Multilingual</button>
+                <button class="btn btn-secondary preset-text" onclick="setPreset('numbers')">Numbers</button>
+                <button class="btn btn-secondary preset-text" onclick="setPreset('special')">Special Chars</button>
+            </div>
+        </div>
+
+        <div class="stats-row">
+            <div class="stat-card">
+                <div class="stat-value" id="charCount">0</div>
+                <div class="stat-label">Characters</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="wordCount">0</div>
+                <div class="stat-label">Words</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="tokenCount">0</div>
+                <div class="stat-label">Tokens (BPE)</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="ratio">0</div>
+                <div class="stat-label">Chars/Token</div>
+            </div>
+        </div>
+
+        <div class="results-grid">
+            <div class="result-panel">
+                <h3>BPE Tokens <span class="token-count" id="bpeCount">0</span></h3>
+                <div class="tokens-display" id="bpeTokens"></div>
+            </div>
+            <div class="result-panel">
+                <h3>Character-Level <span class="token-count" id="charTokenCount">0</span></h3>
+                <div class="tokens-display" id="charTokens"></div>
+            </div>
+        </div>
+
+        <div class="result-panel" style="margin-bottom: 25px;">
+            <h3>Tokenization Comparison</h3>
+            <table class="comparison-table">
+                <thead>
+                    <tr>
+                        <th>Method</th>
+                        <th>Token Count</th>
+                        <th>Vocabulary Size</th>
+                        <th>Pros</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Character-level</td>
+                        <td id="compChar">-</td>
+                        <td>~256</td>
+                        <td>Handles any text, no OOV</td>
+                    </tr>
+                    <tr>
+                        <td>Word-level</td>
+                        <td id="compWord">-</td>
+                        <td>50K-200K</td>
+                        <td>Semantic meaning preserved</td>
+                    </tr>
+                    <tr>
+                        <td>BPE (Simulated)</td>
+                        <td id="compBPE">-</td>
+                        <td>~50K</td>
+                        <td>Balance of both approaches</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="theory-section">
+            <div class="theory-card">
+                <h3>What is Tokenization?</h3>
+                <p>Tokenization is the process of breaking text into smaller units called tokens. LLMs don't see raw text - they process sequences of token IDs.</p>
+                <p>A token can be a word, part of a word, a character, or even a punctuation mark. The choice of tokenization scheme significantly impacts model performance.</p>
+                <p>GPT models use around 50,000 tokens in their vocabulary. Each token maps to a unique integer ID that the model processes.</p>
+            </div>
+
+            <div class="theory-card">
+                <h3>Byte Pair Encoding (BPE)</h3>
+                <ol class="algorithm-steps">
+                    <li>Start with character-level tokens</li>
+                    <li>Count all adjacent pair frequencies</li>
+                    <li>Merge the most frequent pair into new token</li>
+                    <li>Repeat until vocabulary size reached</li>
+                </ol>
+                <p style="margin-top: 15px; color: #ccc;">Example: "low" + "er" = "lower" becomes a single token if frequent enough.</p>
+            </div>
+
+            <div class="theory-card">
+                <h3>Why BPE Works</h3>
+                <p><strong>Common words:</strong> Stored as single tokens for efficiency</p>
+                <p><strong>Rare words:</strong> Split into subwords the model understands</p>
+                <p><strong>Unknown words:</strong> Decomposed into known pieces</p>
+                <p><strong>Multilingual:</strong> Shared subwords across languages</p>
+                <p style="margin-top: 10px; color: #888;">This balance allows LLMs to handle any text while keeping sequence lengths manageable.</p>
+            </div>
+
+            <div class="theory-card">
+                <h3>Sample Vocabulary</h3>
+                <p style="margin-bottom: 10px;">Common tokens in GPT-style models:</p>
+                <div class="vocab-sample" id="vocabSample"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>Created by <a href="https://edward-xiong-portfolio.web.app">Edward Xiong</a> | Diamond Bar High School Class of 2027</p>
+        <p style="margin-top: 10px;">Research Project: Understanding LLM Text Processing</p>
+    </footer>
+
+    <script>
+        // Simulated BPE-like vocabulary (simplified for demonstration)
+        const commonTokens = [
+            'the', 'and', 'is', 'in', 'to', 'of', 'a', 'for', 'on', 'that',
+            'this', 'with', 'as', 'are', 'be', 'at', 'by', 'from', 'or', 'an',
+            'have', 'has', 'was', 'were', 'been', 'being', 'will', 'would', 'could', 'should',
+            'ing', 'tion', 'ed', 'er', 'ly', 'ness', 'ment', 'able', 'ful', 'less',
+            'Hello', 'world', 'test', 'function', 'return', 'const', 'let', 'var',
+            'if', 'else', 'for', 'while', 'class', 'def', 'import', 'from'
+        ];
+
+        const tokenColors = [
+            '#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#ffeaa7',
+            '#dfe6e9', '#fd79a8', '#00b894', '#e17055', '#6c5ce7',
+            '#a29bfe', '#fab1a0', '#74b9ff', '#55efc4', '#ffeaa7'
+        ];
+
+        function getTokenColor(index) {
+            return tokenColors[index % tokenColors.length];
+        }
+
+        function simulateBPE(text) {
+            const tokens = [];
+            let remaining = text;
+
+            while (remaining.length > 0) {
+                let matched = false;
+
+                // Try to match longest token first
+                for (let len = Math.min(remaining.length, 10); len >= 1; len--) {
+                    const candidate = remaining.substring(0, len);
+
+                    // Check if it's a common word/subword
+                    if (commonTokens.includes(candidate) ||
+                        commonTokens.includes(candidate.toLowerCase()) ||
+                        (len >= 3 && /^[a-zA-Z]+$/.test(candidate))) {
+                        tokens.push(candidate);
+                        remaining = remaining.substring(len);
+                        matched = true;
+                        break;
+                    }
+                }
+
+                // If no match, try word boundaries
+                if (!matched) {
+                    const wordMatch = remaining.match(/^(\s+|[^\s]+)/);
+                    if (wordMatch) {
+                        const word = wordMatch[1];
+                        if (word.length <= 4 || /^\s+$/.test(word) || /^[^a-zA-Z]+$/.test(word)) {
+                            tokens.push(word);
+                            remaining = remaining.substring(word.length);
+                        } else {
+                            // Split longer words into subwords
+                            const subwords = splitIntoSubwords(word);
+                            tokens.push(...subwords);
+                            remaining = remaining.substring(word.length);
+                        }
+                    } else {
+                        tokens.push(remaining[0]);
+                        remaining = remaining.substring(1);
+                    }
+                }
+            }
+
+            return tokens;
+        }
+
+        function splitIntoSubwords(word) {
+            const subwords = [];
+            let remaining = word;
+
+            // Common prefixes and suffixes
+            const prefixes = ['un', 're', 'pre', 'dis', 'mis', 'over', 'under', 'out'];
+            const suffixes = ['ing', 'tion', 'sion', 'ed', 'er', 'est', 'ly', 'ness', 'ment', 'able', 'ible', 'ful', 'less', 'ous', 'ive', 'ize', 'ise'];
+
+            // Check for prefix
+            for (const prefix of prefixes) {
+                if (remaining.toLowerCase().startsWith(prefix) && remaining.length > prefix.length + 2) {
+                    subwords.push(remaining.substring(0, prefix.length));
+                    remaining = remaining.substring(prefix.length);
+                    break;
+                }
+            }
+
+            // Check for suffix
+            let suffix = '';
+            for (const suf of suffixes) {
+                if (remaining.toLowerCase().endsWith(suf) && remaining.length > suf.length + 1) {
+                    suffix = remaining.substring(remaining.length - suf.length);
+                    remaining = remaining.substring(0, remaining.length - suf.length);
+                    break;
+                }
+            }
+
+            // Add the root
+            if (remaining.length > 0) {
+                subwords.push(remaining);
+            }
+
+            // Add suffix
+            if (suffix) {
+                subwords.push(suffix);
+            }
+
+            return subwords.length > 0 ? subwords : [word];
+        }
+
+        function tokenize() {
+            const text = document.getElementById('inputText').value;
+
+            // Character count
+            const charCount = text.length;
+            document.getElementById('charCount').textContent = charCount;
+
+            // Word count
+            const words = text.trim().split(/\s+/).filter(w => w.length > 0);
+            const wordCount = words.length;
+            document.getElementById('wordCount').textContent = wordCount;
+
+            // BPE-style tokenization
+            const bpeTokens = simulateBPE(text);
+            document.getElementById('tokenCount').textContent = bpeTokens.length;
+            document.getElementById('bpeCount').textContent = bpeTokens.length;
+
+            // Ratio
+            const ratio = charCount > 0 ? (charCount / bpeTokens.length).toFixed(1) : 0;
+            document.getElementById('ratio').textContent = ratio;
+
+            // Display BPE tokens
+            const bpeContainer = document.getElementById('bpeTokens');
+            bpeContainer.innerHTML = '';
+            bpeTokens.forEach((token, i) => {
+                const tokenEl = document.createElement('span');
+                tokenEl.className = 'token';
+                tokenEl.style.backgroundColor = getTokenColor(i);
+                tokenEl.style.color = '#000';
+
+                const displayToken = token.replace(/\n/g, '\\n').replace(/ /g, '\u2423');
+                tokenEl.innerHTML = `${displayToken}<span class="token-id">ID: ${1000 + i}</span>`;
+                bpeContainer.appendChild(tokenEl);
+            });
+
+            // Character-level tokens
+            const charTokens = text.split('');
+            document.getElementById('charTokenCount').textContent = charTokens.length;
+
+            const charContainer = document.getElementById('charTokens');
+            charContainer.innerHTML = '';
+            charTokens.slice(0, 50).forEach((char, i) => {
+                const tokenEl = document.createElement('span');
+                tokenEl.className = 'token';
+                tokenEl.style.backgroundColor = getTokenColor(i);
+                tokenEl.style.color = '#000';
+
+                const displayChar = char === '\n' ? '\\n' : char === ' ' ? '\u2423' : char;
+                tokenEl.innerHTML = `${displayChar}<span class="token-id">${char.charCodeAt(0)}</span>`;
+                charContainer.appendChild(tokenEl);
+            });
+
+            if (charTokens.length > 50) {
+                const moreEl = document.createElement('span');
+                moreEl.className = 'token';
+                moreEl.style.backgroundColor = '#666';
+                moreEl.style.color = '#fff';
+                moreEl.textContent = `+${charTokens.length - 50} more`;
+                charContainer.appendChild(moreEl);
+            }
+
+            // Update comparison table
+            document.getElementById('compChar').textContent = charCount;
+            document.getElementById('compWord').textContent = wordCount;
+            document.getElementById('compBPE').textContent = bpeTokens.length;
+        }
+
+        function setPreset(type) {
+            const presets = {
+                code: `function fibonacci(n) {
+    if (n <= 1) return n;
+    return fibonacci(n - 1) + fibonacci(n - 2);
+}
+console.log(fibonacci(10));`,
+                multilang: `Hello! Bonjour! Hola! こんにちは! 你好! Привет!
+The quick brown fox jumps over the lazy dog.`,
+                numbers: `The year is 2024. Pi is approximately 3.14159.
+The price is $99.99 with 15% discount = $84.99.
+Phone: +1-555-123-4567`,
+                special: `Special characters: @#$%^&*()_+-=[]{}|;':",.<>?/
+Emoji test: 🚀 💻 🎉 ❤️ 🌟
+Math: ∑ ∏ √ ∫ ≤ ≥ ≠ ∞`
+            };
+
+            document.getElementById('inputText').value = presets[type];
+            tokenize();
+        }
+
+        // Populate vocabulary sample
+        function populateVocabSample() {
+            const container = document.getElementById('vocabSample');
+            const sampleVocab = [
+                { token: 'the', id: 262 },
+                { token: ' the', id: 262 },
+                { token: 'Ġthe', id: 262 },
+                { token: 'ing', id: 278 },
+                { token: 'tion', id: 295 },
+                { token: 'Hello', id: 15496 },
+                { token: ' world', id: 995 },
+                { token: '!', id: 0 },
+                { token: '.', id: 13 },
+                { token: ',', id: 11 },
+            ];
+
+            sampleVocab.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'vocab-item';
+                div.innerHTML = `<span style="color: #a29bfe;">"${item.token}"</span><span style="color: #888;">→ ${item.id}</span>`;
+                container.appendChild(div);
+            });
+        }
+
+        // Initialize
+        populateVocabSample();
+        tokenize();
+    </script>
+</body>
+</html>
